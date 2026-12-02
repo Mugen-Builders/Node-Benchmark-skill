@@ -1,0 +1,57 @@
+{
+  "schema": "qa-release-benchmark/run@1",
+  "release": "v2.0.0-alpha.13",
+  "captured": "2026-10-15",
+  "source": "manual campaign — QA-Platform-infra-test-results.xlsx (tester tab); seed baseline, hand-encoded into run@1 so it aligns key-for-key with this skill's output",
+  "environment": {
+    "network": "ethereum-sepolia",
+    "node": "platform-team hosted (eth-sepolia.rollups.cartesi.io/v2)",
+    "read_policy": "finalized",
+    "consensus": "prt",
+    "app": "tester (Mugen-Builders/qa-tester-app)",
+    "token": "0xa91f...72c04"
+  },
+  "performance": {
+    "P1_soak": {
+      "duration_s": 28140, "cadence_s": 120, "sent": 254, "deposits": 16,
+      "inputs_processed": 251, "accepted": 235, "rejected": 16,
+      "node_processed": 254, "inputbox_count": 254, "reconciled": true
+    },
+    "P2_inspect": { "samples": 98, "p50_s": null, "p95_s": 2.94, "max_s": null },
+    "P3_burst_100": {
+      "accounts": 100, "submitted": 100, "drain_s": 485,
+      "per_input_first_s": 1.7, "per_input_last_s": 8.7, "scan_growth": 5.12
+    },
+    "P4_burst_250": {
+      "accounts": 250, "failed_at_input": 389, "deadline_s": 180, "slow_input_s": 107,
+      "root_cause": "infra CPU starvation (Fly shared-cpu-2x), not a node defect",
+      "recovered": true, "replay_s": 780, "catchup_max_s_per_input": 24.6
+    },
+    "P5_co_tenant": { "max_wait_s": 488, "note": "behind erc20 deposit bursts; serial-advancer" },
+    "P6_jsonrpc_availability": { "calls": 13729, "answered_pct": 100.0, "p50_s": null, "p95_s": 1.16, "max_s": null },
+    "P7_mined_to_processed": { "median_min": 14, "range_min": [13, 15], "read_policy": "finalized" },
+    "P8_consensus": { "mode": "prt", "epoch_length": null, "claim_staging_period": null, "epoch_accept_h": 9 }
+  },
+  "functional": {
+    "summary": { "pass": 8, "pass_finding": 0, "fail": 0, "blocked": 1, "error": 0 },
+    "checks": [
+      { "id": "F1", "name": "emitNotices max notice (2097056B)", "result": "pass", "observed": { "status": "ACCEPTED", "outputs": 1 } },
+      { "id": "F2", "name": "emitNotices one byte over boundary", "result": "pass", "observed": { "reports": 0, "note": "2MiB+1 -> 0 reports / reject" } },
+      { "id": "F8", "name": "input near InputBox cap accepted", "result": "pass", "observed": { "bytes": 65216 } },
+      { "id": "F9", "name": "over-cap input refused InputTooLarge", "result": "pass", "observed": { "revert": "InputTooLarge", "bytes": 65217 } },
+      { "id": "F10_F17", "name": "terminal states + inspect outcomes", "result": "pass", "observed": { "matrix": "10/10 as documented; app OK after halt/unexpected_yield" } },
+      { "id": "F18_F23", "name": "inspect matrix", "result": "pass", "observed": { "matrix": "10/10" } },
+      { "id": "F24_F26", "name": "voucher lifecycle -> L1 + replay refusal", "result": "pass", "observed": { "executed": 8, "replay_refused": true } },
+      { "id": "F28", "name": "consensus / epoch acceptance", "result": "pass", "observed": { "epochs": "0-14", "status": "CLAIM_ACCEPTED", "commitments_per_epoch": 1, "matches": 0, "tournament_blocks": 2700 } },
+      { "id": "F27", "name": "EVERY_EPOCH snapshot policy", "result": "blocked", "observed": { "note": "suspected snapshot bug; needs node-side snapshot dir/logs" } }
+    ],
+    "node_availability": { "calls": 13729, "answered_pct": 100.0, "p95_s": 1.16 },
+    "inspect_availability": { "samples": 98, "p95_s": 2.94 }
+  },
+  "coverage_batch": { "duration_s": 1560, "inputs": 30, "accepted": 27, "rejected": 3, "inputbox_count": 284 },
+  "findings": [
+    { "id": "perf-serial-advancer", "area": "performance", "severity": "finding", "summary": "serial advancer: co-tenant inputs wait behind this app's deposit bursts (up to 488s)" },
+    { "id": "func-snapshot-every-epoch", "area": "functional", "severity": "finding", "summary": "suspected EVERY_EPOCH snapshot bug: snapshot written on rejected row, usable one deleted; next restart replays from template" }
+  ],
+  "verdict": "PASS (finding): all tester-app functional paths matched docs/source; the one hard failure was infra CPU sizing, not a node defect; 2 open findings (serial-advancer, snapshot-every-epoch) need platform-side evidence to close."
+}
